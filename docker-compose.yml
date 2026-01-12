@@ -1,0 +1,68 @@
+version: "3.9"
+
+services:
+  postgres-auth:
+    image: postgres:17
+    environment:
+      POSTGRES_DB: auth-service-db
+      POSTGRES_USER: admin_user
+      POSTGRES_PASSWORD: admin
+    ports:
+      - 5433:5432
+
+  postgres-patient:
+    image: postgres:17
+    environment:
+      POSTGRES_DB: patient-service-db
+      POSTGRES_USER: admin_user
+      POSTGRES_PASSWORD: admin
+    ports:
+      - 5434:5432
+
+  kafka:
+    image: bitnami/kafka:3.6
+    environment:
+      KAFKA_CFG_PROCESS_ROLES: broker,controller
+      KAFKA_CFG_CONTROLLER_QUORUM_VOTERS: 1@kafka:9093
+      KAFKA_CFG_LISTENERS: PLAINTEXT://:9092,CONTROLLER://:9093
+      KAFKA_CFG_ADVERTISED_LISTENERS: PLAINTEXT://kafka:9092
+      KAFKA_CFG_NODE_ID: 1
+    ports:
+      - 9092:9092
+
+  auth-service:
+    image: auth-service
+    ports:
+      - 4005:4005
+    depends_on:
+      - postgres-auth
+      - kafka
+
+  billing-service:
+    image: billing-service
+    ports:
+      - 4001:4001
+      - 9001:9001
+
+  analytics-service:
+    image: analytics-service
+    ports:
+      - 4002:4002
+    depends_on:
+      - kafka
+
+  patient-service:
+    image: patient-service
+    ports:
+      - 4000:4000
+    depends_on:
+      - billing-service
+      - postgres-patient
+      - kafka
+
+  api-gateway:
+    image: api-gateway
+    ports:
+      - 4004:4004
+    depends_on:
+      - auth-service
